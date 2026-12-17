@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>微信 · 开心果射手 (Persona-Sim v2.3)</title>
+  <link rel="stylesheet" href="./styles.css?v=231" />
+</head>
+<body>
+  <div class="wx-shell" id="app">
+    <!-- 最左侧微信深色图标栏 -->
+    <nav class="wx-rail" aria-label="主导航">
+      <img class="rail-avatar" data-api-src="/api/avatar/me" alt="我" title="严传喆" />
+      <button class="rail-btn active" data-view="chat" title="微信聊天">💬</button>
+      <button class="rail-btn" data-view="blind" title="盲测图灵测试">🎯</button>
+      <button class="rail-btn" data-view="insights" title="年度数据与档案">📊</button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" id="btn-theme" title="切换亮/暗色模式">🌓</button>
+      <button class="rail-btn" id="btn-reset" title="清空当前对话并重置状态">🔄</button>
+    </nav>
+
+    <!-- 视图 1：高还原仿微信聊天 -->
+    <section class="view-pane active" id="view-chat">
+      <aside class="wx-contacts">
+        <div class="contacts-header">
+          <div class="search-fake">🔍 搜索聊天对象</div>
+        </div>
+        <div class="contact-card active">
+          <img class="contact-avatar" data-api-src="/api/avatar/her" alt="开心果射手" />
+          <div class="contact-meta">
+            <div class="contact-top">
+              <span class="contact-name">开心果射手</span>
+              <span class="contact-time" id="contact-time">刚刚</span>
+            </div>
+            <div class="contact-preview" id="contact-preview">张梦晨 · 小柚子</div>
+          </div>
+        </div>
+
+        <div class="quick-box">
+          <div class="quick-title">快捷情境试聊</div>
+          <div class="quick-chips" id="quick-chips">
+            <button type="button" data-msg="我下课了" data-hour="12">📍 刚下课报备</button>
+            <button type="button" data-msg="今天好累啊 晚上吃啥" data-hour="19">🍜 吐槽累+约饭</button>
+            <button type="button" data-msg="不好意思刚刚在忙 没看见消息" data-hour="21">🙏 没及时回消息</button>
+            <button type="button" data-msg="快去睡觉 别熬夜了" data-hour="1">🌙 深夜 1 点哄睡</button>
+            <button type="button" data-msg="小柚子在干嘛呢" data-hour="16">🍊 叫小柚子搭话</button>
+          </div>
+        </div>
+
+        <div class="sticker-preview-box">
+          <div class="quick-title">她的 Top 高频表情包</div>
+          <div class="mini-sticker-grid" id="mini-stickers"></div>
+        </div>
+      </aside>
+
+      <main class="wx-main">
+        <header class="wx-topbar">
+          <div class="topbar-left">
+            <span class="topbar-name" id="topbar-name">开心果射手</span>
+            <span class="typing-indicator hidden" id="typing-indicator">对方正在输入…</span>
+            <span class="status-pill" id="status-pill">精力 75 · 平静</span>
+          </div>
+          <div class="topbar-right">
+            <select id="model-select" class="model-select" title="切换对话模型"></select>
+            <button type="button" class="drawer-toggle" id="btn-drawer">🧠 心智面板</button>
+          </div>
+        </header>
+
+        <div class="wx-messages" id="chat-messages"></div>
+
+        <footer class="wx-composer">
+          <div class="composer-toolbar">
+            <span class="composer-hint" id="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+            <div style="display:flex;align-items:center;gap:10px">
+              <button type="button" class="tool-btn warn" id="btn-segment-fb" title="针对当前最近几轮整段对话写纠偏规则">✏️ 整段对话纠偏</button>
+              <span class="latency-badge" id="last-latency"></span>
+            </div>
+          </div>
+          <textarea id="chat-input" placeholder="给小柚子发消息…" rows="3"></textarea>
+          <div class="composer-actions">
+            <button type="button" class="wx-send-btn" id="btn-send">发送(S)</button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- 右侧可折叠心智与状态抽屉 -->
+      <aside class="wx-drawer" id="mind-drawer">
+        <div class="drawer-section">
+          <div class="drawer-title">状态机调节</div>
+          <label class="slider-row">
+            <span>精力值 <strong id="val-energy">75</strong></span>
+            <input type="range" id="ctrl-energy" min="5" max="100" value="75" />
+          </label>
+          <label class="slider-row">
+            <span>模拟时段 <strong id="val-hour">15:00</strong></span>
+            <input type="range" id="ctrl-hour" min="0" max="23" value="15" />
+          </label>
+          <div class="select-grid">
+            <label>情绪
+              <select id="ctrl-mood">
+                <option value="平静">平静</option>
+                <option value="愉悦">愉悦</option>
+                <option value="撒娇">撒娇</option>
+                <option value="疲惫">疲惫</option>
+                <option value="轻微烦躁">轻微烦躁</option>
+                <option value="委屈">委屈</option>
+                <option value="调侃">调侃</option>
+              </select>
+            </label>
+            <label>互动张力
+              <select id="ctrl-tension">
+                <option value="亲昵自然">亲昵自然</option>
+                <option value="日常轻松">日常轻松</option>
+                <option value="撒娇粘人">撒娇粘人</option>
+                <option value="轻微别扭">轻微别扭</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-title">内心念头 (Mind)</div>
+          <div class="mind-box" id="debug-mind">发一条消息即可看到她的内心活动与行动预测。</div>
+          <div class="action-meta" id="debug-action"></div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-title">召回的历史记忆 (Top-5)</div>
+          <div class="memory-list" id="debug-memories"><div class="muted">暂无</div></div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-title">
+            <span id="corr-title">实时纠偏记忆 (0 条生效中)</span>
+          </div>
+          <div class="correction-list" id="correction-list"></div>
+          <div class="correction-add">
+            <input type="text" id="new-rule-input" placeholder="输入全局纠偏规则，按 Enter 或点添加" />
+            <button type="button" id="btn-add-rule">添加</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 视图 2：微信风格盲测图灵测试 -->
+    <section class="view-pane" id="view-blind">
+      <div class="subview-wrap">
+        <header class="subview-header">
+          <div>
+            <h2>动态盲测训练（边测边进化）</h2>
+            <p class="muted">每次从近 60 天数千条真实聊天里随机抽新题，用当前选定模型现场生成；猜完标注露馅原因，点「进化模型」自动提炼规则并立刻生效。</p>
+          </div>
+          <div class="blind-header-actions">
+            <div class="blind-score" id="blind-score">已测 0 题 · 迷惑率 —</div>
+            <button type="button" class="wx-send-btn" id="btn-blind-evolve">⚡ 根据标注进化模型 (0)</button>
+            <button type="button" class="btn-ghost" id="btn-blind-skip">🎲 换一道新题</button>
+          </div>
+        </header>
+        <div id="evolve-banner" class="blind-result hidden" style="margin:0 0 14px"></div>
+        <div id="blind-stage" class="blind-stage">点击上方「换一道新题」或稍候加载…</div>
+      </div>
+    </section>
+
+    <!-- 视图 3：年度数据洞察与人格档案 -->
+    <section class="view-pane" id="view-insights">
+      <div class="subview-wrap">
+        <header class="subview-header">
+          <div>
+            <h2>年度聊天洞察与人格档案</h2>
+            <p class="muted">基于 2025-12-15 至 2026-12-15 共 204,086 条真实微信记录</p>
+          </div>
+        </header>
+        <div class="charts-grid">
+          <figure class="card"><img data-api-src="/api/figures/monthly_evolution.png" alt="月度演化轨迹" /><figcaption>年度月度演化轨迹</figcaption></figure>
+          <figure class="card"><img data-api-src="/api/figures/hourly_activity.png" alt="24小时作息曲线" /><figcaption>24 小时作息活跃曲线</figcaption></figure>
+        </div>
+        <div class="insights-grid" id="insights-cards"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 纠偏弹窗 -->
+  <div class="modal-mask hidden" id="feedback-modal">
+    <div class="modal-card">
+      <h3>添加纠偏规则（下轮及重生成立即生效）</h3>
+      <div class="scope-tabs" id="fb-scope-tabs">
+        <button type="button" class="scope-btn active" data-scope="single">🎯 仅针对这一句</button>
+        <button type="button" class="scope-btn" data-scope="segment">💬 针对当前整段对话</button>
+        <button type="button" class="scope-btn" data-scope="global">🌐 全局通用规则</button>
+      </div>
+      <div class="fb-preview-box muted" id="fb-bad-preview"></div>
+      <textarea id="fb-reason" rows="3" placeholder="写明哪里不像她（例如：她很懒的时候不会连发两条，回复也会变慢，大概率在刷抖音）…"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="fb-cancel">取消</button>
+        <button type="button" class="btn-ghost" id="fb-save">仅记住规则</button>
+        <button type="button" class="wx-send-btn" id="fb-save-regen">记住并立刻重生成验证</button>
+      </div>
+    </div>
+  </div>
+  <div class="wx-toast hidden" id="wx-toast"></div>
+  <!-- 云端访问口令锁屏 -->
+  <div class="modal-mask hidden" id="auth-modal" style="background:var(--canvas-bg);z-index:100">
+    <div class="modal-card" style="text-align:center">
+      <div style="font-size:32px">🔐</div>
+      <h3>Persona-Sim 私密空间</h3>
+      <p class="muted">请输入你设置的访问口令（登录一次记住 30 天）</p>
+      <input type="password" id="auth-password" placeholder="输入访问口令…" style="height:40px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--canvas-bg);color:var(--fg);font-size:15px" />
+      <p class="muted hidden" id="auth-err" style="color:#e5484d;margin:0"></p>
+      <button type="button" class="wx-send-btn" id="auth-submit" style="height:40px;font-size:15px">进入微信工作台</button>
+    </div>
+  </div>
+  <!-- 重置二次确认弹窗 -->
+  <div class="modal-mask hidden" id="reset-modal">
+    <div class="modal-card">
+      <h3>确认重置当前对话？</h3>
+      <p class="muted">将清空当前聊天窗口记录并将状态机恢复为默认初始值（已保存的纠偏记忆和人格档案不会丢失）。</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="reset-cancel">取消</button>
+        <button type="button" class="wx-send-btn" id="reset-confirm" style="background:#e5484d">确认重置</button>
+      </div>
+    </div>
+  </div>
+  <script>window.__API_BASE__ = "https://persona-sim-tzcwybmaof.cn-shanghai.fcapp.run";</script>
+  <script src="./app.js?v=231"></script>
+</body>
+</html>
