@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>微信 · 开心果射手 (Persona-Sim v2.3)</title>
-  <link rel="stylesheet" href="./styles.css?v=231" />
+  <link rel="stylesheet" href="./styles.css?v=240" />
 </head>
 <body>
   <div class="wx-shell" id="app">
@@ -148,7 +148,7 @@
         <header class="subview-header">
           <div>
             <h2>动态盲测训练（边测边进化）</h2>
-            <p class="muted">每次从近 60 天数千条真实聊天里随机抽新题，用当前选定模型现场生成；猜完标注露馅原因，点「进化模型」自动提炼规则并立刻生效。</p>
+            <p class="muted">纯文本无表情包干扰：支持「真题三选一盲测」与「AI 情景模拟偏好训练」（可手写补充她会说的话），点「进化模型」自动提炼规则并立刻生效。</p>
           </div>
           <div class="blind-header-actions">
             <div class="blind-score" id="blind-score">已测 0 题 · 迷惑率 —</div>
@@ -156,6 +156,17 @@
             <button type="button" class="btn-ghost" id="btn-blind-skip">🎲 换一道新题</button>
           </div>
         </header>
+        <div class="blind-mode-tabs" id="blind-mode-tabs">
+          <button type="button" class="blind-mode-btn active" data-mode="truth">🎯 真题三选一盲测</button>
+          <button type="button" class="blind-mode-btn" data-mode="scenario">🎭 情景模拟偏好训练</button>
+        </div>
+        <div class="scenario-cat-bar hidden" id="scenario-cat-bar">
+          <button type="button" class="tag-chip selected" data-cat="随机场景">随机场景</button>
+          <button type="button" class="tag-chip" data-cat="日常闲聊">日常闲聊</button>
+          <button type="button" class="tag-chip" data-cat="她烦躁或敷衍">她烦躁或敷衍</button>
+          <button type="button" class="tag-chip" data-cat="我心情不好">我心情不好</button>
+          <button type="button" class="tag-chip" data-cat="生活约会吐槽">生活约会吐槽</button>
+        </div>
         <div id="evolve-banner" class="blind-result hidden" style="margin:0 0 14px"></div>
         <div id="blind-stage" class="blind-stage">点击上方「换一道新题」或稍候加载…</div>
       </div>
@@ -221,6 +232,6 @@
     </div>
   </div>
   <script>window.__API_BASE__ = "https://persona-sim-tzcwybmaof.cn-shanghai.fcapp.run";</script>
-  <script src="./app.js?v=231"></script>
+  <script src="./app.js?v=240"></script>
 </body>
 </html>

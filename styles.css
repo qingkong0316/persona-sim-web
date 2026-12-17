@@ -242,7 +242,27 @@ body.dark .time-divider { background: rgba(255,255,255,0.08); }
   padding: 10px 16px; font-weight: 600; color: var(--wx-accent); white-space: nowrap;
 }
 .blind-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
-.blind-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.blind-mode-tabs { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.blind-mode-btn {
+  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.blind-mode-btn.active { background: var(--wx-green); color: #fff; border-color: var(--wx-green); }
+.scenario-cat-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.bg-summary-box {
+  background: #f4f7f5; border-left: 3px solid var(--wx-green); border-radius: 6px;
+  padding: 10px 12px; margin: 10px 0; font-size: 13px; line-height: 1.55; color: var(--text);
+}
+.blind-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+.blind-opt.is-truth { border-color: var(--wx-green); background: #eef9f2; }
+.custom-gold-box {
+  margin-top: 14px; padding: 12px; border: 1px dashed var(--border);
+  border-radius: 8px; background: #fafafa;
+}
+.custom-gold-box textarea {
+  width: 100%; min-height: 68px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: 6px; font-family: inherit; font-size: 13px; resize: vertical;
+}
 .blind-opt {
   background: var(--canvas-bg); border: 1px solid var(--border); border-radius: 10px;
   padding: 14px; display: flex; flex-direction: column; gap: 10px;

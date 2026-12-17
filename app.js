@@ -322,19 +322,30 @@ function openFeedbackModal(userMsg, badReply, defaultScope = "single", turnObj =
 }
 
 const BLIND_TAGS = ["太温柔/不够刻薄", "太爱接梗复读", "太长太工整", "顾他不顾自己", "爱叫名字", "不像她口吻"];
+const OPT_LABELS = ["A", "B", "C"];
+S.blindMode = "truth";
+S.scenarioCat = "随机场景";
 
 function updateBlindStatsUI(st) {
   if (!st) return;
-  $("blind-score").textContent = st.total
-    ? `已测 ${st.total} 题 · 迷惑率 ${st.confusion_rate}%（题库 ${st.pool_size}）`
-    : `已测 0 题 · 迷惑率 —（题库 ${st.pool_size || 0}）`;
+  const truthStr = st.total
+    ? `真题 ${st.total} 题（迷惑率 ${st.confusion_rate}%）`
+    : `真题 0 题（纯文本题库 ${st.pool_size || 0}）`;
+  const scenStr = st.scenario_total ? ` · 情景 ${st.scenario_total} 题` : "";
+  $("blind-score").textContent = `${truthStr}${scenStr}`;
   $("btn-blind-evolve").textContent = `⚡ 根据标注进化模型 (${st.pending_evolve || 0})`;
+}
+
+function renderPureTextBubbles(bubbles) {
+  return (bubbles || [])
+    .map((b) => `<div class="bubble" style="background:var(--surface);border:1px solid var(--border);max-width:100%">${escapeHtml(b)}</div>`)
+    .join("");
 }
 
 async function loadNextBlindCase() {
   const stage = $("blind-stage");
   const model = $("model-select").value;
-  stage.innerHTML = `<div class="blind-card muted">正在随机抽一道未做过的真题，并用 <strong>${escapeHtml(model)}</strong> 现场生成候选…</div>`;
+  stage.innerHTML = `<div class="blind-card muted">正在抽取纯文本真题，概括背景并用 <strong>${escapeHtml(model)}</strong> 生成三选一候选…</div>`;
   try {
     const resp = await apiFetch("/api/blind/next", {
       method: "POST",
@@ -353,29 +364,17 @@ async function loadNextBlindCase() {
 
 function renderLiveBlindCase(c) {
   const stage = $("blind-stage");
-  const ctxHtml = (c.context || [])
-    .map((x) => `<div class="muted">${x.sender === "me" ? "严传喆" : "张梦晨"}：${escapeHtml(x.content)}</div>`)
-    .join("");
-  const renderOptBubbles = (bubbles) =>
-    bubbles
-      .map((b) => {
-        const m = STICKER_RE.exec(String(b).trim());
-        if (m && S.stickers[m[1]]) return `<img class="sticker-img" src="${apiUrl(`/api/sticker/${m[1]}`, true)}" alt="表情" />`;
-        return `<div class="bubble" style="background:var(--surface);border:1px solid var(--border);max-width:100%">${escapeHtml(b)}</div>`;
-      })
-      .join("");
-
   stage.innerHTML = `<div class="blind-card">
-    <div class="muted">真题时间：${escapeHtml(c.time_str)} · 现场模型：<strong>${escapeHtml(c.model_used)}</strong></div>
-    <div style="margin:10px 0;display:flex;flex-direction:column;gap:4px">${ctxHtml}</div>
+    <div class="muted">纯文本真题（三选一）· 时间：${escapeHtml(c.time_str)} · 现场模型：<strong>${escapeHtml(c.model_used)}</strong></div>
+    <div class="bg-summary-box"><strong>对话背景：</strong>${escapeHtml(c.bg_summary || "两人正在微信闲聊。")}</div>
     <div class="msg-row me" style="margin:12px 0"><img class="msg-avatar" src="${apiUrl("/api/avatar/me", true)}" /><div class="bubble first">${escapeHtml(c.stimulus)}</div></div>
     <div class="blind-opts">
-      ${c.options
+      ${(c.options || [])
         .map(
-          (o, idx) => `<div class="blind-opt">
-            <strong>选项 ${idx === 0 ? "A" : "B"}</strong>
-            ${renderOptBubbles(o.bubbles)}
-            <button class="wx-send-btn blind-pick" data-key="${o.key}">选 ${idx === 0 ? "A" : "B"} 是她本人</button>
+          (o, idx) => `<div class="blind-opt" data-opt-key="${o.key}">
+            <strong>选项 ${OPT_LABELS[idx] || idx + 1}</strong>
+            ${renderPureTextBubbles(o.bubbles)}
+            <button class="wx-send-btn blind-pick" data-key="${o.key}">选 ${OPT_LABELS[idx] || idx + 1} 是她本人</button>
           </div>`
         )
         .join("")}
@@ -386,11 +385,16 @@ function renderLiveBlindCase(c) {
   stage.querySelectorAll(".blind-pick").forEach((btn) => {
     btn.onclick = () => {
       const picked = btn.dataset.key;
-      const fooled = picked === "ai";
+      const fooled = picked !== "truth";
       stage.querySelectorAll(".blind-pick").forEach((b) => (b.disabled = true));
+      stage.querySelectorAll(".blind-opt").forEach((card) => {
+        if (card.dataset.optKey === "truth") card.classList.add("is-truth");
+      });
+      const truthIdx = (c.options || []).findIndex((o) => o.key === "truth");
+      const truthLabel = OPT_LABELS[truthIdx] || "?";
       const selectedTags = new Set();
       $("blind-feedback").innerHTML = `<div class="blind-result">
-        <div>${fooled ? "🎯 被骗到啦！这条是模拟器生成的。" : "✅ 猜对了！你识破了模拟器（选的是张梦晨本人）。"}</div>
+        <div>${fooled ? `🎯 被骗到啦！这条是模拟器生成的（真实回复是 <strong>选项 ${truthLabel}</strong>）。` : `✅ 猜对了！选项 ${truthLabel} 就是张梦晨本人。`}</div>
         <div class="muted" style="margin-top:6px">模拟器内心念头：${escapeHtml(c.ai_mind || "—")}</div>
         <div style="margin-top:10px;font-weight:500">${fooled ? "可选标注（记下哪里像她）：" : "标注一下 AI 哪里露馅了（用于进化模型）："}</div>
         <div class="tag-chips" id="blind-tag-chips">${BLIND_TAGS.map((t) => `<button type="button" class="tag-chip" data-tag="${t}">${t}</button>`).join("")}</div>
@@ -412,25 +416,123 @@ function renderLiveBlindCase(c) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            interaction_id: c.interaction_id,
-            timestamp: c.timestamp,
-            time_str: c.time_str,
-            time_slot: c.time_slot,
-            context: c.context,
-            stimulus: c.stimulus,
-            truth_bubbles: c.truth_bubbles,
-            ai_bubbles: c.ai_bubbles,
-            picked_key: picked,
-            tags: [...selectedTags],
-            note: $("blind-note").value.trim(),
-            model_used: c.model_used,
+            interaction_id: c.interaction_id, timestamp: c.timestamp, time_str: c.time_str, time_slot: c.time_slot,
+            bg_summary: c.bg_summary, context: c.context, stimulus: c.stimulus,
+            truth_bubbles: c.truth_bubbles, ai_bubbles: c.ai_bubbles, ai_options: c.ai_options,
+            picked_key: picked, tags: [...selectedTags], note: $("blind-note").value.trim(), model_used: c.model_used,
           }),
         });
         updateBlindStatsUI((await r.json()).stats);
-        loadNextBlindCase();
+        loadNextBlindItem();
       };
     };
   });
+}
+
+function loadNextBlindItem() {
+  return S.blindMode === "scenario" ? loadNextScenarioCase() : loadNextBlindCase();
+}
+
+async function loadNextScenarioCase() {
+  const stage = $("blind-stage");
+  const model = $("model-select").value;
+  stage.innerHTML = `<div class="blind-card muted">正在由 <strong>${escapeHtml(model)}</strong> 构思「${escapeHtml(S.scenarioCat)}」情景并生成 3 个纯文本候选…</div>`;
+  try {
+    const resp = await apiFetch("/api/blind/scenario/next", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, category: S.scenarioCat }),
+    });
+    const c = await resp.json();
+    if (!resp.ok) throw new Error(c.error || "情景出题失败");
+    S.currentBlind = c;
+    updateBlindStatsUI(c.stats);
+    renderScenarioCase(c);
+  } catch (err) {
+    stage.innerHTML = `<div class="blind-card muted">情景出题失败：${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderScenarioCase(c) {
+  const stage = $("blind-stage");
+  stage.innerHTML = `<div class="blind-card">
+    <div class="muted">AI 情景模拟偏好训练 · 分类：<strong>${escapeHtml(c.category)}</strong> · 模型：<strong>${escapeHtml(c.model_used)}</strong></div>
+    <div class="bg-summary-box"><strong>情景背景：</strong>${escapeHtml(c.scenario_summary)}</div>
+    <div class="msg-row me" style="margin:12px 0"><img class="msg-avatar" src="${apiUrl("/api/avatar/me", true)}" /><div class="bubble first">${escapeHtml(c.stimulus)}</div></div>
+    <div class="blind-opts">
+      ${(c.options || [])
+        .map(
+          (o, idx) => `<div class="blind-opt" data-opt-key="${o.key}">
+            <strong>选项 ${OPT_LABELS[idx] || idx + 1}</strong>
+            ${renderPureTextBubbles(o.bubbles)}
+            <button class="wx-send-btn scen-pick" data-key="${o.key}">选 ${OPT_LABELS[idx] || idx + 1} 最像她</button>
+          </div>`
+        )
+        .join("")}
+    </div>
+    <div class="custom-gold-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="muted">三个选项都不像她？可以亲自写下她真实会说的话（高权重进化样本）：</span>
+        <button type="button" class="btn-ghost" id="btn-toggle-custom">✍️ 都不像，我来写</button>
+      </div>
+      <div id="custom-gold-form" class="hidden">
+        <textarea id="custom-gold-text" placeholder="输入她在这个情景下真实会回的话（换行 = 发多条微信短气泡）"></textarea>
+        <div class="blind-note-row" style="margin-top:8px">
+          <input type="text" id="custom-gold-note" placeholder="可选：补充一句为什么她会这么回" />
+          <button type="button" class="wx-send-btn" id="btn-submit-custom">提交黄金回复并下一题 →</button>
+        </div>
+      </div>
+    </div>
+    <div id="blind-feedback"></div>
+  </div>`;
+
+  const submitScenario = async (pickedKey, customGold, customText, noteText) => {
+    const r = await apiFetch("/api/blind/scenario/vote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scenario_id: c.scenario_id, category: c.category, time_slot: c.time_slot,
+        scenario_summary: c.scenario_summary, stimulus: c.stimulus, options: c.options,
+        picked_key: pickedKey, custom_gold: customGold, custom_reply: customText,
+        note: noteText, model_used: c.model_used,
+      }),
+    });
+    updateBlindStatsUI((await r.json()).stats);
+    showToast(customGold ? "✅ 已收录你的手写黄金回复！" : "✅ 已记录最像她的偏好选项！");
+    loadNextBlindItem();
+  };
+
+  stage.querySelectorAll(".scen-pick").forEach((btn) => {
+    btn.onclick = () => {
+      const picked = btn.dataset.key;
+      stage.querySelectorAll(".scen-pick").forEach((b) => (b.disabled = true));
+      stage.querySelectorAll(".blind-opt").forEach((card) => {
+        if (card.dataset.optKey === picked) card.classList.add("is-truth");
+      });
+      $("blind-feedback").innerHTML = `<div class="blind-result">
+        <div>已选中该选项为“最接近她”（其余两项自动记为负例）。</div>
+        <div class="blind-note-row" style="margin-top:8px">
+          <input type="text" id="scen-note" placeholder="可选：补充一句为什么这个最像她" />
+          <button type="button" class="wx-send-btn" id="scen-save-next">保存并下一题 →</button>
+        </div>
+      </div>`;
+      $("scen-save-next").onclick = () => {
+        $("scen-save-next").disabled = true;
+        submitScenario(picked, false, "", $("scen-note").value.trim());
+      };
+    };
+  });
+
+  $("btn-toggle-custom").onclick = () => {
+    $("custom-gold-form").classList.toggle("hidden");
+    if (!$("custom-gold-form").classList.contains("hidden")) $("custom-gold-text").focus();
+  };
+  $("btn-submit-custom").onclick = () => {
+    const txt = $("custom-gold-text").value.trim();
+    if (!txt) { showToast("请先输入她真实会说的话"); return; }
+    $("btn-submit-custom").disabled = true;
+    submitScenario("custom", true, txt, $("custom-gold-note").value.trim());
+  };
 }
 
 async function loadInsights() {
@@ -561,7 +663,22 @@ async function bootstrap() {
   };
   $("btn-add-rule").onclick = submitGlobalRule;
   $("new-rule-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitGlobalRule(); } });
-  $("btn-blind-skip").onclick = () => loadNextBlindCase();
+  $("btn-blind-skip").onclick = () => loadNextBlindItem();
+  $("blind-mode-tabs").querySelectorAll(".blind-mode-btn").forEach((btn) => {
+    btn.onclick = () => {
+      S.blindMode = btn.dataset.mode;
+      $("blind-mode-tabs").querySelectorAll(".blind-mode-btn").forEach((x) => x.classList.toggle("active", x === btn));
+      $("scenario-cat-bar").classList.toggle("hidden", S.blindMode !== "scenario");
+      loadNextBlindItem();
+    };
+  });
+  $("scenario-cat-bar").querySelectorAll(".tag-chip").forEach((chip) => {
+    chip.onclick = () => {
+      S.scenarioCat = chip.dataset.cat;
+      $("scenario-cat-bar").querySelectorAll(".tag-chip").forEach((x) => x.classList.toggle("selected", x === chip));
+      if (S.blindMode === "scenario") loadNextScenarioCase();
+    };
+  });
   $("btn-blind-evolve").onclick = async () => {
     const btn = $("btn-blind-evolve");
     btn.disabled = true;
@@ -595,7 +712,7 @@ async function bootstrap() {
       btn.classList.add("active");
       $(`view-${btn.dataset.view}`).classList.add("active");
       if (btn.dataset.view === "blind" && !S.currentBlind) {
-        loadNextBlindCase();
+        loadNextBlindItem();
       }
       if (btn.dataset.view === "insights") loadInsights();
     };
